@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>angel</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#060a0f; --panel:#0d141c; --panel2:#111a24;
+  --line:#1e2b38; --text:#cfe3ea; --muted:#5f7889;
+  --red:#ff1f3d; --green:#17c97a;
+  font-family:'JetBrains Mono','Courier New',monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);padding:28px 16px;position:relative;overflow-x:hidden}
+canvas#rain{position:fixed;inset:0;z-index:0;opacity:.35}
+.wrap{position:relative;z-index:1;max-width:760px;margin:0 auto;text-align:center}
+h1{font-size:20px;letter-spacing:.02em;font-weight:600;color:var(--text);margin:0 0 6px}
+p{color:var(--muted);line-height:1.7;margin:8px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:22px;margin:18px 0}
+.pulse-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-left:6px;animation:pulse 1.4s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+.linkrow{display:flex;gap:8px;direction:ltr}
+input{flex:1;min-width:0;padding:12px 14px;background:var(--panel2);color:var(--green);border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px}
+button{font:inherit;font-weight:600;font-size:14px;padding:12px 22px;margin:6px 4px;border:1px solid var(--line);border-radius:8px;cursor:pointer;background:var(--panel2);color:var(--text);transition:border-color .15s}
+button:hover{border-color:var(--muted)}
+button.primary{background:var(--red);border-color:var(--red);color:#fff}
+button.ok{background:var(--green);border-color:var(--green);color:#06130c}
+.status{font-size:13px;color:var(--muted);min-height:20px}
+.status.warn{color:var(--red)}
+.status.live{color:var(--green)}
+[hidden]{display:none!important}
+
+.row{display:grid;grid-template-columns:2fr 1fr;gap:14px;align-items:stretch;margin:16px 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;text-align:right}
+@media (max-width:520px){.row{grid-template-columns:1fr}}
+video{width:100%;height:100%;min-height:160px;object-fit:cover;background:#000;display:block}
+.alert{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;background:radial-gradient(ellipse at 50% 20%,rgba(255,31,61,.12),transparent 70%)}
+.alert svg{width:92%;max-width:150px}
+.angel{margin-top:6px;font-weight:800;font-size:clamp(26px,6vw,36px);color:var(--red);direction:ltr;letter-spacing:.06em;text-shadow:0 0 14px rgba(255,31,61,.65);animation:glitch 2.6s infinite}
+@keyframes glitch{
+  0%,92%,100%{transform:translate(0,0);text-shadow:0 0 14px rgba(255,31,61,.65)}
+  93%{transform:translate(-2px,1px);text-shadow:2px 0 var(--green),-2px 0 var(--red)}
+  95%{transform:translate(2px,-1px);text-shadow:-2px 0 var(--green),2px 0 var(--red)}
+  97%{transform:translate(0,0)}
+}
+.consent{text-align:right;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin:14px 0}
+.consent b{color:var(--red)}
+.steps{counter-reset:s;list-style:none;padding:0;margin:10px 0 0;text-align:right}
+.steps li{counter-increment:s;padding:6px 0 6px 0;padding-right:28px;position:relative;font-size:13px;color:var(--muted)}
+.steps li::before{content:counter(s);position:absolute;right:0;top:4px;width:18px;height:18px;border:1px solid var(--line);border-radius:4px;font-size:11px;display:flex;align-items:center;justify-content:center;color:var(--text)}
+</style>
+</head>
+<body>
+<canvas id="rain"></canvas>
+<div class="wrap">
+
+<section id="host" hidden>
+  <h1>استضافة الجلسة <span class="pulse-dot"></span></h1>
+  <div class="card">
+    <p>انسخ هذا الرابط وأرسله لأي عدد من أصحابك. خل الصفحة مفتوحة عندك طول الوقت.</p>
+    <div class="linkrow">
+      <input id="link" readonly value="">
+      <button class="primary" id="copy">نسخ</button>
+    </div>
+    <p class="status" id="hstatus">جاري تجهيز الرابط...</p>
+  </div>
+  <div id="list"></div>
+</section>
+
+<section id="guest" hidden>
+  <h1>طلب مشاركة شاشة</h1>
+  <div class="consent card">
+    <p>صاحبك يبي يتأكد من شي على جهازك، ولازم تشارك شاشتك علشان يشوفه.</p>
+    <p>لو وافقت، بيشوف <b>كل اللي على شاشتك لحظة بلحظة</b> — نوافذ، رسائل، إشعارات — إلى أن توقف المشاركة بنفسك.</p>
+  </div>
+  <ol class="steps">
+    <li>سكر أي محادثة أو حساب ما تبي أحد يشوفه قبل لا توافق</li>
+    <li>اختر "الشاشة كاملة" من نافذة المتصفح، مو نافذة وحدة بس</li>
+    <li>تقدر توقف المشاركة أي ثانية من هذي الصفحة</li>
+  </ol>
+  <div>
+    <button class="ok" id="yes">موافق، شارك شاشتي</button>
+    <button id="no">ما أبي</button>
+    <button class="primary" id="stop" hidden>⏹ وقف المشاركة الحين</button>
+  </div>
+  <p class="status" id="status"></p>
+  <div id="mine"></div>
+</section>
+
+<section id="broken" hidden class="card">
+  <h1>ما ينفتح من هنا مباشرة</h1>
+  <p>هذا الملف لازم يكون مرفوع على استضافة ب<b>رابط https</b> (مثل Netlify أو GitHub Pages) عشان المتصفح يسمح بمشاركة الشاشة والاتصال المباشر. فتحه كملف على جهازك ما يشتغل.</p>
+</section>
+
+<template id="card">
+  <div class="row">
+    <video autoplay muted playsinline></video>
+    <div class="alert">
+      <svg viewBox="0 0 140 150" role="img" aria-label="هكر">
+        <defs>
+          <radialGradient id="glow" cx="50%" cy="35%" r="65%">
+            <stop offset="0%" stop-color="#ff1f3d" stop-opacity=".55"/>
+            <stop offset="100%" stop-color="#ff1f3d" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <circle cx="70" cy="60" r="55" fill="url(#glow)"/>
+        <path d="M70 10c-30 0-46 24-46 52 0 14 4 26 11 36l-10 34h90l-10-34c7-10 11-22 11-36 0-28-16-52-46-52Z" fill="#131c26" stroke="#24313d" stroke-width="2"/>
+        <path d="M70 10c-30 0-46 24-46 52 0 6 1 12 2 17 6-26 22-45 44-45s38 19 44 45c1-5 2-11 2-17 0-28-16-52-46-52Z" fill="#0a0f15"/>
+        <ellipse cx="70" cy="66" rx="30" ry="24" fill="#000"/>
+        <path d="M52 62l16 6-16 5z" fill="#ff1f3d"/>
+        <path d="M88 62l-16 6 16 5z" fill="#ff1f3d"/>
+        <rect x="30" y="118" width="80" height="22" rx="4" fill="#1c2733" stroke="#24313d"/>
+        <rect x="38" y="124" width="64" height="4" rx="2" fill="#2d3e4d"/>
+      </svg>
+      <div class="angel">angel</div>
+    </div>
+  </div>
+</template>
+
+<script>
+const $ = id => document.getElementById(id);
+const isSecure = location.protocol === 'https:' || location.hostname === 'localhost';
+const hostId = new URLSearchParams(location.search).get('h');
+
+// matrix rain background
+(function rain(){
+  const c = $('rain'), ctx = c.getContext('2d');
+  let w,h,cols,drops;
+  function size(){ w=c.width=innerWidth; h=c.height=innerHeight; cols=Math.floor(w/16); drops=Array(cols).fill(1); }
+  size(); addEventListener('resize', size);
+  const chars = 'アイウエオ01アングル';
+  setInterval(()=>{
+    ctx.fillStyle='rgba(6,10,15,.08)'; ctx.fillRect(0,0,w,h);
+    ctx.fillStyle='#17c97a'; ctx.font='14px monospace';
+    drops.forEach((y,i)=>{
+      ctx.fillText(chars[Math.floor(Math.random()*chars.length)], i*16, y*16);
+      if(y*16>h && Math.random()>.975) drops[i]=0;
+      drops[i]++;
+    });
+  }, 60);
+})();
+
+function addCard(box, stream){
+  const row = $('card').content.firstElementChild.cloneNode(true);
+  row.querySelector('video').srcObject = stream;
+  box.append(row);
+  return row;
+}
+
+if (!isSecure) {
+  $('broken').hidden = false;
+} else if (!hostId) {
+  $('host').hidden = false;
+  const peer = new Peer();
+  peer.on('open', id => {
+    $('link').value = location.href.split(/[?#]/)[0] + '?h=' + id;
+    $('hstatus').textContent = '✅ الرابط جاهز، أرسله لصاحبك';
+    $('hstatus').className = 'status live';
+  });
+  peer.on('disconnected', () => { $('hstatus').textContent = 'انقطع الاتصال بالخادم، جرب تحدّث الصفحة'; $('hstatus').className='status warn'; });
+  peer.on('error', e => {
+    $('hstatus').textContent = 'ما قدرنا نجهز الرابط (' + e.type + ') — حدّث الصفحة أو جرب بعد شوي';
+    $('hstatus').className = 'status warn';
+  });
+  $('copy').onclick = () => navigator.clipboard.writeText($('link').value);
+} else {
+  $('guest').hidden = false;
+  $('no').onclick = () => {
+    $('yes').hidden = $('no').hidden = true;
+    $('status').textContent = 'تمام، ما راح تنشارك شاشتك.';
+  };
+  $('yes').onclick = async () => {
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      $('status').textContent = 'جهازك ما يدعم مشاركة الشاشة من المتصفح، جرب من كمبيوتر.';
+      $('status').className = 'status warn';
+      return;
+    }
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'monitor' } });
+    } catch {
+      $('status').textContent = 'ما تمت الموافقة على مشاركة الشاشة.';
+      $('status').className = 'status warn';
+      return;
+    }
+    const peer = new Peer();
+    const end = () => {
+      stream.getTracks().forEach(t => t.stop());
+      peer.destroy();
+      $('mine').textContent = '';
+      $('stop').hidden = true;
+      $('yes').hidden = $('no').hidden = false;
+      $('status').textContent = 'تم إيقاف المشاركة.';
+      $('status').className = 'status';
+    };
+    $('yes').hidden = $('no').hidden = true;
+    $('stop').hidden = false;
+    $('stop').onclick = end;
+    stream.getVideoTracks()[0].onended = end;
+    addCard($('mine'), stream);
+    $('status').textContent = '🔴 شاشتك تنعرض الحين على صاحبك';
+    $('status').className = 'status live';
+    peer.on('open', () => {
+      const call = peer.call(hostId, stream);
+      call.on('close', end);
+      call.on('error', end);
+    });
+    peer.on('error', () => {
+      $('status').textContent = 'ما قدرنا نتصل بصاحبك، تأكد إن صفحته لسا مفتوحة.';
+      $('status').className = 'status warn';
+      end();
+    });
+  };
+}
+</script>
+</div>
+</body>
+</html>
